@@ -20,10 +20,10 @@ function toRow(f, arriving) {
   };
 }
 
-// Merges Swedavia's arrivals and departures into one list in scheduled order
+// Merges Swedavia's arrivals and departures into one list with the latest scheduled time first
 export function toList(arrivals, departures) {
   const rows = (flights, arriving) => flights
     .filter(f => f.locationAndStatus?.flightLegStatus !== 'DEL')
     .map(f => toRow(f, arriving));
-  return [...rows(arrivals, true), ...rows(departures, false)].sort((a, b) => a.scheduled - b.scheduled);
+  return [...rows(arrivals, true), ...rows(departures, false)].sort((a, b) => b.scheduled - a.scheduled);
 }

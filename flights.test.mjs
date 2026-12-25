@@ -6,15 +6,15 @@ const leg = { departureAirportIcao: 'ENGM', arrivalAirportIcao: 'ESGG' };
 const arrival = (flightId, arrivalTime, extra) => ({ flightId, arrivalTime, flightLegIdentifier: { callsign: 'TST' + flightId, ...leg }, airlineOperator: { icao: 'TST', name: 'Test Air' }, ...extra });
 const departure = (flightId, departureTime) => ({ flightId, departureTime, flightLegIdentifier: { departureAirportIcao: 'ESGG', arrivalAirportIcao: 'LFPG' } });
 
-test('merges arrivals and departures in scheduled order, even when delayed', () => {
+test('merges arrivals and departures, latest scheduled first, even when delayed', () => {
   const list = toList(
     [arrival('1', { scheduledUtc: '2026-12-25T10:00:00Z', estimatedUtc: '2026-12-25T12:00:00Z' }), arrival('2', { scheduledUtc: '2026-12-25T09:00:00Z', actualUtc: '2026-12-25T09:05:00Z' })],
     [departure('AB3', { scheduledUtc: '2026-12-25T11:00:00Z' })],
   );
   assert.deepEqual(list.map(f => [f.callsign, f.arriving, f.route, f.operator]), [
-    ['TST2', true, 'ENGM', 'TST'], ['TST1', true, 'ENGM', 'TST'], ['AB3', false, 'LFPG', ''],
+    ['AB3', false, 'LFPG', ''], ['TST1', true, 'ENGM', 'TST'], ['TST2', true, 'ENGM', 'TST'],
   ]);
-  assert.equal(list[0].actual, Date.parse('2026-12-25T09:05:00Z'));
+  assert.equal(list[2].actual, Date.parse('2026-12-25T09:05:00Z'));
   assert.equal(list[1].estimated, Date.parse('2026-12-25T12:00:00Z'));
   assert.equal(list[1].actual, null);
 });
