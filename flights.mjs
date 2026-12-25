@@ -20,6 +20,18 @@ function toRow(f, arriving) {
   };
 }
 
+const inSweden = (t, method, options) => new Date(t)[method]('sv-SE', { timeZone: 'Europe/Stockholm', ...options });
+export const swedishDay = t => inSweden(t, 'toLocaleDateString'); // 2026-12-25
+export const addDays = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+
+// A day's list also gets the flights around midnight: those from the day before that
+// are expected or done after midnight, and those before 03:00 the night after
+export const withNight = (before, flights, after, day) => [
+  ...before.filter(f => !f.cancelled && swedishDay(f.actual ?? f.estimated ?? f.scheduled) === day),
+  ...flights,
+  ...after.filter(f => Number(inSweden(f.scheduled, 'toLocaleTimeString', { hour: '2-digit' })) < 3),
+];
+
 // Merges Swedavia's arrivals and departures into one list in scheduled order
 export function toList(arrivals, departures) {
   const rows = (flights, arriving) => flights

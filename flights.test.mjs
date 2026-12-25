@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toList } from './flights.mjs';
+import { addDays, swedishDay, toList, withNight } from './flights.mjs';
 
 const leg = { departureAirportIcao: 'ENGM', arrivalAirportIcao: 'ESGG' };
 const arrival = (flightId, arrivalTime, extra) => ({ flightId, arrivalTime, flightLegIdentifier: { callsign: 'TST' + flightId, ...leg }, airlineOperator: { icao: 'TST', name: 'Test Air' }, ...extra });
@@ -39,4 +39,27 @@ test('hides deleted flights and names flights without callsign or flight number'
     arrival('', {}, { flightLegIdentifier: { aircraftRegistration: 'SEABC' } }),
   ], []);
   assert.deepEqual(list.map(f => [f.callsign, f.scheduled]), [['SEABC', null]]);
+});
+
+test('uses Swedish days, also just after midnight', () => {
+  assert.equal(swedishDay(Date.parse('2026-12-25T22:59:00Z')), '2026-12-25'); // 23:59
+  assert.equal(swedishDay(Date.parse('2026-12-25T23:30:00Z')), '2026-12-26'); // 00:30
+  assert.equal(swedishDay(Date.parse('2026-07-01T22:30:00Z')), '2026-07-02'); // 00:30 in summer
+  assert.deepEqual([addDays('2026-12-31', 1), addDays('2026-03-01', -1)], ['2027-01-01', '2026-02-28']);
+});
+
+test('a day also shows the flights around midnight', () => {
+  const at = (callsign, scheduled, extra) => ({ callsign, scheduled: Date.parse(scheduled), estimated: null, actual: null, cancelled: false, ...extra });
+  const list = withNight(
+    [
+      at('ONTIME', '2026-12-25T22:00:00Z'),
+      at('CANCELLED', '2026-12-25T22:50:00Z', { estimated: Date.parse('2026-12-25T23:20:00Z'), cancelled: true }),
+      at('LATE', '2026-12-25T22:50:00Z', { estimated: Date.parse('2026-12-25T23:20:00Z') }),
+      at('LANDED', '2026-12-25T22:55:00Z', { actual: Date.parse('2026-12-25T23:01:00Z') }),
+    ],
+    [at('TODAY', '2026-12-26T10:00:00Z')],
+    [at('NIGHT', '2026-12-26T23:05:00Z'), at('THREE', '2026-12-27T02:00:00Z')],
+    '2026-12-26',
+  );
+  assert.deepEqual(list.map(f => f.callsign), ['LATE', 'LANDED', 'TODAY', 'NIGHT']);
 });

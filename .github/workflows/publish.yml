@@ -4,8 +4,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Every 10 minutes: about 8 900 requests a month, under Swedavia's free limit of 10 000
-    - cron: '3,13,23,33,43,53 * * * *'
+    # 6 requests twice an hour is about 8 900 a month, under Swedavia's free limit of 10 000
+    - cron: '7,37 * * * *'
 permissions:
   contents: read
   pages: write
