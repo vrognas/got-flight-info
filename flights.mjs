@@ -11,7 +11,8 @@ function toRow(f, arriving) {
     operator: f.airlineOperator?.icao ?? '',
     route: (arriving ? leg.departureAirportIcao : leg.arrivalAirportIcao) ?? '',
     registration: leg.aircraftRegistration ?? '',
-    status: f.locationAndStatus?.flightLegStatusEnglish ?? '',
+    // "Landed 07:29" repeats the time already shown as ALDT
+    status: (f.locationAndStatus?.flightLegStatusEnglish ?? '').replace(/^Landed \d\d:\d\d$/, 'Landed'),
     cancelled: f.locationAndStatus?.flightLegStatus === 'CAN',
     scheduled: utc(time.scheduledUtc),
     estimated: utc(time.estimatedUtc),

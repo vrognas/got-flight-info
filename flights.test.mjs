@@ -19,6 +19,11 @@ test('merges arrivals and departures in scheduled order, even when delayed', () 
   assert.equal(list[1].actual, null);
 });
 
+test('drops the time from the landed status only', () => {
+  const status = text => toList([arrival('1', {}, { locationAndStatus: { flightLegStatusEnglish: text } })], [])[0].status;
+  assert.deepEqual(['Landed 07:29', 'Delayed 07:29', 'Scheduled'].map(status), ['Landed', 'Delayed 07:29', 'Scheduled']);
+});
+
 test('marks cancelled flights', () => {
   const list = toList([arrival('1', {}, { locationAndStatus: { flightLegStatus: 'CAN' } }), arrival('2', {})], []);
   assert.deepEqual(list.map(f => f.cancelled), [true, false]);
