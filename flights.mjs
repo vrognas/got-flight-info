@@ -7,6 +7,7 @@ function toRow(f, arriving) {
   return {
     arriving,
     callsign: leg.callsign || f.flightId || leg.aircraftRegistration || 'Unknown',
+    flight: f.flightId ?? '',
     airline: f.airlineOperator?.name ?? '',
     operator: f.airlineOperator?.icao ?? '',
     route: (arriving ? leg.departureAirportIcao : leg.arrivalAirportIcao) ?? '',
