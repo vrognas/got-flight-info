@@ -16,6 +16,8 @@
   s { font-weight: normal; }
   s, small, summary, footer, #updated { color: light-dark(#555, #aaa); }
   summary { padding: .65rem 0; cursor: pointer; }
+  label { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+  select { font: inherit; flex: 1; min-width: 0; padding: .4rem; }
   footer { font-size: .8rem; margin-top: 2rem; }
   #status { color: light-dark(#a30000, #ff9c9c); }
 </style>
@@ -24,6 +26,7 @@
 <header><h1>Landvetter today</h1><span id="updated"></span></header>
 <p id="status" role="status"></p>
 <main>
+  <label>Airline <select id="airline"></select></label>
   <details><summary>Already landed or departed (<span id="count">0</span>)</summary><ul id="done"></ul></details>
   <ul id="next"></ul>
 </main>
@@ -32,7 +35,7 @@
 const $ = id => document.getElementById(id);
 const clock = t => t == null ? '–' : new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 const el = (tag, ...children) => { const e = document.createElement(tag); e.append(...children); return e; };
-let data;
+let data, airline = localStorage.getItem('got-airline') ?? '';
 
 function row(f) {
   const arrow = el('span', f.arriving ? '↓ ' : '↑ ');
@@ -44,9 +47,21 @@ function row(f) {
   return el('li', el('span', el('b', arrow, f.id), el('small', details)), el('span', time, el('small', f.status)));
 }
 
+function fillAirlines() {
+  // Keep the chosen airline in the list even on days it has no flights
+  const names = [...new Set([...data.flights.map(f => f.airline), airline])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv'));
+  const select = $('airline');
+  // Rebuild only when the list changes, so an open menu is left alone
+  if (select.options.length && names.join() === [...select.options].slice(1).map(o => o.value).join()) return;
+  select.replaceChildren(new Option('All airlines', ''), ...names.map(n => new Option(n, n)));
+  select.value = airline;
+}
+
 function draw() {
   $('updated').textContent = clock(data.updated);
-  const done = data.flights.filter(f => f.done), next = data.flights.filter(f => !f.done);
+  fillAirlines();
+  const flights = data.flights.filter(f => !airline || f.airline === airline);
+  const done = flights.filter(f => f.done), next = flights.filter(f => !f.done);
   $('count').textContent = done.length;
   $('done').replaceChildren(...done.map(row));
   $('next').replaceChildren(...(next.length ? next.map(row) : [el('li', 'No more flights today')]));
@@ -68,6 +83,11 @@ async function load() {
   if (age > 25) message += `This data is ${age < 120 ? age + ' minutes' : Math.round(age / 60) + ' hours'} old. Times may have changed.`;
   $('status').textContent = message;
 }
+$('airline').addEventListener('change', e => {
+  airline = e.target.value;
+  localStorage.setItem('got-airline', airline);
+  draw();
+});
 load();
 setInterval(load, 60e3);
 document.addEventListener('visibilitychange', load);

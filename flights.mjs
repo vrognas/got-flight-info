@@ -10,6 +10,7 @@ function toRow(f, arriving) {
   return {
     arriving,
     id: f.flightId || callsign || aircraftRegistration || 'Unknown',
+    airline: f.airlineOperator?.name ?? '',
     airport: (arriving ? f.departureAirportEnglish : f.arrivalAirportEnglish) ?? '',
     registration: aircraftRegistration ?? '',
     gate: gate ?? '',

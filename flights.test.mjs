@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toList } from './flights.mjs';
 
-const arrival = (flightId, arrivalTime, extra) => ({ flightId, departureAirportEnglish: 'Oslo', arrivalTime, locationAndStatus: { flightLegStatus: 'SCH' }, ...extra });
+const arrival = (flightId, arrivalTime, extra) => ({ flightId, airlineOperator: { name: 'Test Air' }, departureAirportEnglish: 'Oslo', arrivalTime, locationAndStatus: { flightLegStatus: 'SCH' }, ...extra });
 const departure = (flightId, departureTime) => ({ flightId, arrivalAirportEnglish: 'Paris', departureTime });
 
 test('merges arrivals and departures in order of their latest time', () => {
@@ -13,6 +13,7 @@ test('merges arrivals and departures in order of their latest time', () => {
   assert.deepEqual(list.map(f => [f.id, f.arriving, f.airport, f.done]), [
     ['AB2', true, 'Oslo', true], ['AB3', false, 'Paris', false], ['AB1', true, 'Oslo', false],
   ]);
+  assert.deepEqual(list.map(f => f.airline), ['Test Air', '', 'Test Air']);
   assert.equal(list[0].latest, Date.parse('2026-12-25T09:05:00Z'));
 });
 
