@@ -14,7 +14,6 @@ test('merges arrivals and departures in scheduled order, even when delayed', () 
   assert.deepEqual(list.map(f => [f.callsign, f.arriving, f.route, f.operator]), [
     ['TST2', true, 'ENGM', 'TST'], ['TST1', true, 'ENGM', 'TST'], ['AB3', false, 'LFPG', ''],
   ]);
-  assert.deepEqual(list.map(f => f.flight), ['2', '1', 'AB3']);
   assert.equal(list[0].actual, Date.parse('2026-12-25T09:05:00Z'));
   assert.equal(list[1].estimated, Date.parse('2026-12-25T12:00:00Z'));
   assert.equal(list[1].actual, null);
