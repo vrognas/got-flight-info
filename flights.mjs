@@ -3,28 +3,25 @@ const utc = s => (s ? Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(s) ? s : s + 'Z') : n
 
 function toRow(f, arriving) {
   const time = (arriving ? f.arrivalTime : f.departureTime) ?? {};
-  const { gate, flightLegStatusEnglish } = f.locationAndStatus ?? {};
-  const { callsign, aircraftRegistration } = f.flightLegIdentifier ?? {};
-  const scheduled = utc(time.scheduledUtc);
-  const actual = utc(time.actualUtc);
+  const leg = f.flightLegIdentifier ?? {};
   return {
     arriving,
-    id: f.flightId || callsign || aircraftRegistration || 'Unknown',
+    callsign: leg.callsign || f.flightId || leg.aircraftRegistration || 'Unknown',
     airline: f.airlineOperator?.name ?? '',
-    airport: (arriving ? f.departureAirportEnglish : f.arrivalAirportEnglish) ?? '',
-    registration: aircraftRegistration ?? '',
-    gate: gate ?? '',
-    status: flightLegStatusEnglish ?? '',
-    scheduled,
-    latest: actual ?? utc(time.estimatedUtc) ?? scheduled,
-    done: actual != null,
+    operator: f.airlineOperator?.icao ?? '',
+    route: (arriving ? leg.departureAirportIcao : leg.arrivalAirportIcao) ?? '',
+    registration: leg.aircraftRegistration ?? '',
+    status: f.locationAndStatus?.flightLegStatusEnglish ?? '',
+    scheduled: utc(time.scheduledUtc),
+    estimated: utc(time.estimatedUtc),
+    actual: utc(time.actualUtc),
   };
 }
 
-// Merges Swedavia's arrivals and departures into one list in time order
+// Merges Swedavia's arrivals and departures into one list in scheduled order
 export function toList(arrivals, departures) {
   const rows = (flights, arriving) => flights
     .filter(f => f.locationAndStatus?.flightLegStatus !== 'DEL')
     .map(f => toRow(f, arriving));
-  return [...rows(arrivals, true), ...rows(departures, false)].sort((a, b) => a.latest - b.latest);
+  return [...rows(arrivals, true), ...rows(departures, false)].sort((a, b) => a.scheduled - b.scheduled);
 }

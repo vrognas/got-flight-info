@@ -6,19 +6,21 @@
 <meta name="color-scheme" content="light dark">
 <title>Landvetter today</title>
 <style>
-  body { font: 18px/1.4 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  :root { --brand: light-dark(#1b3a80, #a9c1ff); --arr: light-dark(#a00000, #ff9a9a); --dep: light-dark(#0000c0, #9db8ff); }
+  body { font: 16px/1.4 system-ui, sans-serif; max-width: 50rem; margin: 0 auto; padding: 1rem; }
   header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
-  h1 { font-size: 1.5rem; margin: 0; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-top: 1px solid #8885; }
-  li b { display: block; }
-  li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-  s { font-weight: normal; }
-  s, small, summary, footer, #updated { color: light-dark(#555, #aaa); }
-  summary { padding: .65rem 0; cursor: pointer; }
+  h1 { font-size: 1.4rem; margin: 0; color: var(--brand); }
   label { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
   select { font: inherit; flex: 1; min-width: 0; padding: .4rem; }
-  footer { font-size: .8rem; margin-top: 2rem; }
+  #scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .55rem .8rem .55rem 0; border-bottom: 1px solid #8885; }
+  thead th { font-size: .8rem; }
+  tbody th { font-weight: normal; }
+  .arr { color: var(--arr); }
+  .dep { color: var(--dep); }
+  footer, #updated { color: light-dark(#555, #aaa); }
+  footer { font-size: .8rem; margin-top: 1.5rem; }
   #status { color: light-dark(#a30000, #ff9c9c); }
 </style>
 </head>
@@ -27,24 +29,30 @@
 <p id="status" role="status"></p>
 <main>
   <label>Airline <select id="airline"></select></label>
-  <details><summary>Already landed or departed (<span id="count">0</span>)</summary><ul id="done"></ul></details>
-  <ul id="next"></ul>
+  <div id="scroll" role="region" aria-label="Flights" tabindex="0">
+    <table>
+      <thead><tr><th>Callsign</th><th>SIBT/SOBT</th><th>Estimated</th><th>Route</th><th>Operator</th><th>Reg</th><th>Actual</th><th>Status</th></tr></thead>
+      <tbody id="flights"></tbody>
+    </table>
+  </div>
 </main>
-<footer>All flight data comes from Swedavia. Swedish time.</footer>
+<footer><span class="arr">↓ Arrival</span> &nbsp; <span class="dep">↑ Departure</span><br>All flight data comes from Swedavia. Swedish time.</footer>
 <script>
 const $ = id => document.getElementById(id);
-const clock = t => t == null ? '–' : new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
+const clock = t => t == null ? '' : new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 const el = (tag, ...children) => { const e = document.createElement(tag); e.append(...children); return e; };
 let data, airline = localStorage.getItem('got-airline') ?? '';
 
 function row(f) {
   const arrow = el('span', f.arriving ? '↓ ' : '↑ ');
-  arrow.ariaHidden = 'true';
-  const details = [`${f.arriving ? 'from' : 'to'} ${f.airport || 'unknown'}`, f.registration, f.gate && `gate ${f.gate}`].filter(Boolean).join(' · ');
-  const time = el('b');
-  if (clock(f.scheduled) !== clock(f.latest)) time.append(el('s', clock(f.scheduled)), ' ');
-  time.append(clock(f.latest));
-  return el('li', el('span', el('b', arrow, f.id), el('small', details)), el('span', time, el('small', f.status)));
+  arrow.role = 'img';
+  arrow.ariaLabel = f.arriving ? 'Arrival' : 'Departure';
+  const name = el('th', arrow, f.callsign);
+  name.scope = 'row';
+  const tr = el('tr', name, el('td', el('b', clock(f.scheduled))),
+    ...[clock(f.estimated), f.route, f.operator, f.registration, clock(f.actual), f.status].map(text => el('td', text)));
+  tr.className = f.arriving ? 'arr' : 'dep';
+  return tr;
 }
 
 function fillAirlines() {
@@ -61,10 +69,8 @@ function draw() {
   $('updated').textContent = clock(data.updated);
   fillAirlines();
   const flights = data.flights.filter(f => !airline || f.airline === airline);
-  const done = flights.filter(f => f.done), next = flights.filter(f => !f.done);
-  $('count').textContent = done.length;
-  $('done').replaceChildren(...done.map(row));
-  $('next').replaceChildren(...(next.length ? next.map(row) : [el('li', 'No more flights today')]));
+  $('flights').replaceChildren(...flights.map(row));
+  if (!flights.length) $('flights').append(el('tr', Object.assign(el('td', 'No flights today'), { colSpan: 8 })));
 }
 
 async function load() {
