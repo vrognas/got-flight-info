@@ -21,8 +21,14 @@
   .sub { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 1rem; color: var(--dark); background: var(--pale); border-bottom: 1px solid var(--line); font-size: .9rem; }
   main, footer, #status { max-width: 56rem; margin: 0 auto; padding: 0 1rem; }
   main { padding-top: 1rem; }
-  label { display: flex; align-items: center; gap: .5rem; margin: 1rem 0; }
-  select { font: inherit; color: inherit; background: #fff; flex: 1; min-width: 0; max-width: 24rem; padding: .45rem 1rem; border: 2px solid var(--slate); border-radius: 2rem; }
+  details { margin: 1rem 0; border: 2px solid var(--slate); border-radius: 1.4rem; }
+  summary { padding: .55rem 1.2rem; cursor: pointer; }
+  fieldset { border: 0; margin: 0; padding: 0 1.2rem 1rem; min-width: 0; }
+  legend { padding: 0; font-size: .85rem; color: #555; }
+  #operators { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin: .5rem 0; }
+  label { display: flex; align-items: center; gap: .6rem; min-height: 2.6rem; }
+  input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--dark); }
+  button { font: inherit; padding: .4rem 1.2rem; border: 2px solid var(--slate); border-radius: 2rem; background: #fff; color: var(--dark); cursor: pointer; }
   .scroll { overflow-x: auto; margin-bottom: 2rem; }
   table { border-collapse: collapse; width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: .6rem .8rem .6rem 0; border-bottom: 1px solid var(--line); }
@@ -44,7 +50,14 @@
 <p id="status" role="status"></p>
 <main>
   <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>Flight Information</h2>
-  <label>Airline <select id="airline"></select></label>
+  <details>
+    <summary>Operators: <span id="chosen"></span></summary>
+    <fieldset>
+      <legend>Show only these. Tick none to show all.</legend>
+      <div id="operators"></div>
+      <button type="button" id="clear">Show all</button>
+    </fieldset>
+  </details>
   <h3>Departures GOT <span class="day"></span></h3>
   <div class="scroll" role="region" aria-label="Departures" tabindex="0">
     <table>
@@ -65,7 +78,8 @@
 const $ = id => document.getElementById(id);
 const clock = t => t == null ? '' : new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 const el = (tag, ...children) => { const e = document.createElement(tag); e.append(...children); return e; };
-let data, airline = localStorage.getItem('got-airline') ?? '';
+let data;
+const chosen = new Set(JSON.parse(localStorage.getItem('got-operators') ?? '[]'));
 
 function row(f) {
   const name = el('th', f.callsign);
@@ -76,14 +90,23 @@ function row(f) {
     ...[clock(f.estimated), f.route, f.operator, f.registration, clock(f.actual), f.status && badge].map(x => el('td', x)));
 }
 
-function fillAirlines() {
-  // Keep the chosen airline in the list even on days it has no flights
-  const names = [...new Set([...data.flights.map(f => f.airline), airline])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv'));
-  const select = $('airline');
-  // Rebuild only when the list changes, so an open menu is left alone
-  if (select.options.length && names.join() === [...select.options].slice(1).map(o => o.value).join()) return;
-  select.replaceChildren(new Option('All airlines', ''), ...names.map(n => new Option(n, n)));
-  select.value = airline;
+function fillOperators() {
+  // Keep chosen operators in the list even on days they have no flights
+  const names = new Map([...chosen].map(code => [code, '']));
+  for (const f of data.flights) if (f.operator) names.set(f.operator, f.airline);
+  const codes = [...names.keys()].sort();
+  $('chosen').textContent = [...chosen].sort().join(', ') || 'all';
+  // Rebuild only when the list changes, so keyboard focus is not lost
+  if (codes.join() === [...$('operators').querySelectorAll('input')].map(i => i.value).join()) return;
+  $('operators').replaceChildren(...codes.map(code => {
+    const box = Object.assign(el('input'), { type: 'checkbox', value: code, checked: chosen.has(code) });
+    return el('label', box, el('span', el('b', code), ' ' + names.get(code)));
+  }));
+}
+
+function saveOperators() {
+  localStorage.setItem('got-operators', JSON.stringify([...chosen]));
+  draw();
 }
 
 function draw() {
@@ -91,8 +114,8 @@ function draw() {
   // The list covers one UTC day, so the date is UTC too
   const [, day, month] = new Date(data.updated).toUTCString().split(' ');
   for (const e of document.querySelectorAll('.day')) e.textContent = day + month;
-  fillAirlines();
-  const flights = data.flights.filter(f => !airline || f.airline === airline);
+  fillOperators();
+  const flights = data.flights.filter(f => !chosen.size || chosen.has(f.operator));
   for (const id of ['departures', 'arrivals']) {
     const rows = flights.filter(f => f.arriving === (id === 'arrivals')).map(row);
     $(id).replaceChildren(...(rows.length ? rows : [el('tr', Object.assign(el('td', `No ${id} today`), { colSpan: 8 }))]));
@@ -115,10 +138,14 @@ async function load() {
   if (age > 25) message += `This data is ${age < 120 ? age + ' minutes' : Math.round(age / 60) + ' hours'} old. Times may have changed.`;
   $('status').textContent = message;
 }
-$('airline').addEventListener('change', e => {
-  airline = e.target.value;
-  localStorage.setItem('got-airline', airline);
-  draw();
+$('operators').addEventListener('change', e => {
+  e.target.checked ? chosen.add(e.target.value) : chosen.delete(e.target.value);
+  saveOperators();
+});
+$('clear').addEventListener('click', () => {
+  chosen.clear();
+  for (const box of $('operators').querySelectorAll('input')) box.checked = false;
+  saveOperators();
 });
 load();
 setInterval(load, 60e3);
