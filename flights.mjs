@@ -12,6 +12,7 @@ function toRow(f, arriving) {
     route: (arriving ? leg.departureAirportIcao : leg.arrivalAirportIcao) ?? '',
     registration: leg.aircraftRegistration ?? '',
     status: f.locationAndStatus?.flightLegStatusEnglish ?? '',
+    cancelled: f.locationAndStatus?.flightLegStatus === 'CAN',
     scheduled: utc(time.scheduledUtc),
     estimated: utc(time.estimatedUtc),
     actual: utc(time.actualUtc),

@@ -19,6 +19,11 @@ test('merges arrivals and departures in scheduled order, even when delayed', () 
   assert.equal(list[1].actual, null);
 });
 
+test('marks cancelled flights', () => {
+  const list = toList([arrival('1', {}, { locationAndStatus: { flightLegStatus: 'CAN' } }), arrival('2', {})], []);
+  assert.deepEqual(list.map(f => f.cancelled), [true, false]);
+});
+
 test('reads times without Z as UTC', () => {
   assert.equal(toList([arrival('1', { scheduledUtc: '2026-12-25T10:00:00' })], [])[0].scheduled, Date.parse('2026-12-25T10:00:00Z'));
 });
