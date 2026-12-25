@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Landvetter today</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-top: 1px solid #8885; }
+  li b { display: block; }
+  li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  s { font-weight: normal; }
+  s, small, summary, footer, #updated { color: light-dark(#555, #aaa); }
+  summary { padding: .65rem 0; cursor: pointer; }
+  footer { font-size: .8rem; margin-top: 2rem; }
+  #status { color: light-dark(#a30000, #ff9c9c); }
+</style>
+</head>
+<body>
+<header><h1>Landvetter today</h1><span id="updated"></span></header>
+<p id="status" role="status"></p>
+<main>
+  <details><summary>Already landed or departed (<span id="count">0</span>)</summary><ul id="done"></ul></details>
+  <ul id="next"></ul>
+</main>
+<footer>All flight data comes from Swedavia. Swedish time.</footer>
+<script>
+const $ = id => document.getElementById(id);
+const clock = t => t == null ? '–' : new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
+const el = (tag, ...children) => { const e = document.createElement(tag); e.append(...children); return e; };
+let data;
+
+function row(f) {
+  const arrow = el('span', f.arriving ? '↓ ' : '↑ ');
+  arrow.ariaHidden = 'true';
+  const details = [`${f.arriving ? 'from' : 'to'} ${f.airport || 'unknown'}`, f.registration, f.gate && `gate ${f.gate}`].filter(Boolean).join(' · ');
+  const time = el('b');
+  if (clock(f.scheduled) !== clock(f.latest)) time.append(el('s', clock(f.scheduled)), ' ');
+  time.append(clock(f.latest));
+  return el('li', el('span', el('b', arrow, f.id), el('small', details)), el('span', time, el('small', f.status)));
+}
+
+function draw() {
+  $('updated').textContent = clock(data.updated);
+  const done = data.flights.filter(f => f.done), next = data.flights.filter(f => !f.done);
+  $('count').textContent = done.length;
+  $('done').replaceChildren(...done.map(row));
+  $('next').replaceChildren(...(next.length ? next.map(row) : [el('li', 'No more flights today')]));
+}
+
+async function load() {
+  if (document.hidden) return;
+  let message = '';
+  try {
+    const res = await fetch('flights.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+    draw();
+  } catch {
+    message = 'Could not get flight data. Trying again soon. ';
+  }
+  // Updates are scheduled every 10 minutes but can run late
+  const age = data ? Math.round((Date.now() - data.updated) / 60e3) : 0;
+  if (age > 25) message += `This data is ${age < 120 ? age + ' minutes' : Math.round(age / 60) + ' hours'} old. Times may have changed.`;
+  $('status').textContent = message;
+}
+load();
+setInterval(load, 60e3);
+document.addEventListener('visibilitychange', load);
+</script>
+</body>
+</html>

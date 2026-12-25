@@ -1,0 +1,32 @@
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Every 10 minutes: about 8 900 requests a month, under Swedavia's free limit of 10 000
+    - cron: '3-59/10 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test
+      - run: node fetch.mjs
+        env:
+          SWEDAVIA_KEY: ${{ secrets.SWEDAVIA_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
